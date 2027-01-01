@@ -2,7 +2,7 @@
 
 Ontology, rules and evaluation code for the paper
 
-> G. B. F. Lima and F. A. Durão, *Do Semantic Rules Make Good Recommendations? An Ontology-Based Movie Recommender and Its Statistical Evaluation* (manuscript).
+> G. B. F. Lima and F. A. Durão, *Taste or Reputation? What Semantic Rules Capture in Movie Recommendation* (manuscript).
 
 The recommender describes users, movies, genres and ratings in an OWL ontology and derives recommendations with six SWRL rules. The evaluation compares the rules with random, popularity, content-based and item-based collaborative recommenders on MovieLens data.
 
