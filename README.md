@@ -13,6 +13,7 @@ The recommender describes users, movies, genres and ratings in an OWL ontology a
 | `ontology/movie-recommender.owl` | Ontology (4 classes, 5 object properties, 2 data properties) and the six SWRL rules, in RDF/XML. It holds no data and opens in Protégé. |
 | `build_ontology.py` | Writes the ontology file. |
 | `experiment.py` | Runs the evaluation: top-10 quality, statistical tests, selectivity and bias-corrected lift of the rules. |
+| `extra_checks.py` | Runs the robustness checks: lift in the temporal split, bias by aggregation, ties, larger ItemKNN neighborhoods and the R5 condition. |
 | `verify_rules.py` | Checks that the matrix form of the rules in `experiment.py` infers the same facts as the Pellet reasoner. |
 | `results/` | The numbers reported in the paper, as CSV. |
 
@@ -38,6 +39,7 @@ The MovieLens datasets are not included, because their terms restrict redistribu
 ```
 pip install -r requirements.txt
 python experiment.py DATA_DIR --out results_new
+python extra_checks.py DATA_DIR --out results_new
 python verify_rules.py DATA_DIR --dataset ML-100K --edge-cases
 ```
 

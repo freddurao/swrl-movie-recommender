@@ -1,0 +1,58 @@
+"""Robustness checks of the paper: lift in the temporal split, lift per fold, ties, larger ItemKNN neighborhoods, R5 and five-star ratings.
+
+Usage: python extra_checks.py DATA_DIR [--out results] [--permutations 2000] [--datasets ML-100K ML-Latest]
+"""
+import argparse, os
+import numpy as np, pandas as pd, scipy.sparse as sp
+from statsmodels.stats.multitest import multipletests
+import experiment as ex
+from experiment import RULES, boot, endorse, folds, knn, load, metrics, reputation, rule_support
+
+def user_lift(e, val, cell, n):
+    """relevant share of endorsed minus non-endorsed ratings in each cell (user, or user and fold); NaN where one group is empty"""
+    a, b = np.bincount(cell[e], minlength=n), np.bincount(cell[~e], minlength=n); ok = (a>0)&(b>0); z = np.full(n, np.nan)
+    z[ok] = np.bincount(cell[e], val[e], n)[ok]/a[ok]-np.bincount(cell[~e], val[~e], n)[ok]/b[ok]; return z
+def shuffled(x, u, g): return x[np.lexsort((g.random(len(u)), u))]
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('data'); ap.add_argument('--out', default='results'); ap.add_argument('--permutations', type=int, default=2000)
+    ap.add_argument('--datasets', nargs='+', default=['ML-100K', 'ML-Latest']); z = ap.parse_args(); ex.D = os.path.join(z.data, ''); os.makedirs(z.out, exist_ok=True)
+    temporal, perfold, ties, grid, r5 = [], [], [], [], []
+    for n in z.datasets:
+        print(n, flush=True); d = load(n); r = d['r']; nu, ni = d['nu'], d['ni']; f = folds(r); q = r.groupby('u'); last = (q.cumcount()/q.u.transform('size')>=.8).values
+        u, i, x = r.u.values, r.i.values, r.r.values.astype(float); ys = np.unique(d['y'][d['y']>0]); Yi = np.where(d['y']>0, np.searchsorted(ys, d['y']), -1); Gs = sp.csr_matrix(d['G'])
+        rep = reputation(x, i, ni); rel = lambda v: (v>=4).astype(float)
+        # temporal split: only fold 0 (the last 20% of each user's ratings) is held out
+        one = np.where(last, 0, 9); E = lambda v: endorse(u, i, v, one, d, Yi, Gs)[:, last]; L = lambda v, w: [user_lift(e, w[last], u[last], nu) for e in E(v)]
+        g = np.random.default_rng(5); obs = np.array([np.nanmean(k) for k in L(x, rel(x))]); N = []
+        for _ in range(z.permutations): v = shuffled(x, u, g); N.append([np.nanmean(k) for k in L(v, rel(v))])
+        N = np.array(N); mu = N.mean(0); p = multipletests((1+(abs(N-mu)>=abs(obs-mu)).sum(0))/(len(N)+1), method='holm')[1]
+        for a, (m, k) in enumerate(zip(RULES, L(x, rel(x)-rep))): k = k[np.isfinite(k)]-mu[a]; temporal.append((n, m, len(k), obs[a], mu[a], obs[a]-mu[a], p[a], obs[a]-mu[a]-k.mean(), k.mean(), *boot(k)))
+        # five folds: bias when ratings are pooled per user and when the lift of each fold is averaged
+        def both(v):
+            out = []
+            for e in endorse(u, i, v, f, d, Yi, Gs):
+                w = user_lift(e, rel(v), u*5+f, 5*nu).reshape(nu, 5); w = w[np.isfinite(w).any(1)]; out.append((np.nanmean(user_lift(e, rel(v), u, nu)), np.nanmean(w, 1).mean()))
+            return out
+        g = np.random.default_rng(11); B = np.mean([both(shuffled(x, u, g)) for _ in range(min(z.permutations, 300))], 0)
+        perfold += [(n, m, *o, *b) for m, o, b in zip(RULES, both(x), B)]
+        # R5 with other five-star conditions
+        keep = np.random.default_rng(1).random(len(x))<15.1/21.2
+        for name, five in [('r=5', lambda v: v==5), ('r>=4.5', lambda v: v>=4.5), ('r=5, thinned', lambda v: (v==5)&keep)]:
+            def e5(v):  # only the five-star condition changes, so other ratings are set below it
+                return endorse(u, i, np.where(five(v), 5., 1.), f, d, Yi, Gs)[4]
+            g = np.random.default_rng(6); b = np.mean([np.nanmean(user_lift(e5(v), rel(v), u, nu)) for v in (shuffled(x, u, g) for _ in range(min(z.permutations, 500)))])
+            k = user_lift(e5(x), rel(x)-rep, u, nu); k = k[np.isfinite(k)]-b; r5.append((n, name, five(x).mean(), np.nanmean(user_lift(e5(x), rel(x), u, nu))-b, k.mean(), *boot(k)))
+        for j in range(5):
+            tr, te = r[f!=j], r[f==j]; g = np.random.default_rng(3); pop = np.bincount(tr.i[tr.r>=4], minlength=ni).astype(float); pop /= pop.max()+1
+            for m, S in rule_support(tr, d).items():
+                S = np.asarray(S, float).copy(); nd = lambda s: metrics(s, tr, te, d, g, True).nDCG.mean(); a, b = nd(S), nd(np.where(S>0, S+.9*pop, 0))
+                S[tr.u.values, tr.i.values] = -1; S = S[S.max(1)>0]; cut = np.partition(S, -10, 1)[:, -10][:, None]; above = (S>cut).sum(1); eq = (S==cut).sum(1)
+                ties.append((n, m, np.median((S==S.max(1)[:, None]).sum(1)), np.where(eq>10-above, 10-above, 0).mean()/10, a, b))
+            grid += [(n, k, metrics(knn(tr, d, k), tr, te, d, g).nDCG.mean()) for k in (50, 100, 200, 400, 800)]
+    for rows, cols, fn in [(temporal, 'dataset rule users raw_lift bias corrected_lift p_holm reputation_part personal_part ci_low ci_high', 'temporal_lift'),
+            (perfold, 'dataset rule lift_pooled lift_per_fold bias_pooled bias_per_fold', 'bias_by_aggregation'), (r5, 'dataset five_star_condition share_of_ratings corrected_lift personal_part ci_low ci_high', 'r5_condition'),
+            (ties, 'dataset rule tied_at_top share_of_random_positions ndcg_random_ties ndcg_popularity_ties', 'ties'), (grid, 'dataset k ndcg', 'itemknn_neighbors')]:
+        t = pd.DataFrame(rows, columns=cols.split())
+        if fn in ('ties', 'itemknn_neighbors'): t = t.groupby(list(t.columns[:2])).mean().reset_index()
+        t.to_csv(os.path.join(z.out, 'results_'+fn+'.csv'), index=False); print(fn); print(t.round(4).to_string())
+if __name__ == '__main__': main()
