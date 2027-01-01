@@ -1,0 +1,44 @@
+# SWRL movie recommender
+
+Ontology, rules and evaluation code for the paper
+
+> G. B. F. Lima and F. A. Durão, *Do Semantic Rules Make Good Recommendations? An Ontology-Based Movie Recommender and Its Statistical Evaluation* (manuscript).
+
+The recommender describes users, movies, genres and ratings in an OWL ontology and derives recommendations with six SWRL rules. The evaluation compares the rules with random, popularity, content-based and item-based collaborative recommenders on MovieLens data.
+
+## Contents
+
+| File | What it is |
+|---|---|
+| `ontology/movie-recommender.owl` | Ontology (4 classes, 5 object properties, 2 data properties) and the six SWRL rules, in RDF/XML. It holds no data and opens in Protégé. |
+| `build_ontology.py` | Writes the ontology file. |
+| `experiment.py` | Runs the evaluation: top-10 quality, statistical tests, selectivity and bias-corrected lift of the rules. |
+| `verify_rules.py` | Checks that the matrix form of the rules in `experiment.py` infers the same facts as the Pellet reasoner. |
+| `results/` | The numbers reported in the paper, as CSV. |
+
+## Rules
+
+Each rule recommends a movie that the user has not watched if it meets the condition.
+
+| Rule | Condition |
+|---|---|
+| R1 | Same release year as a five-star movie |
+| R2 | Shares a genre with a five-star movie |
+| R3 | Shares a genre with a movie rated above 3.0 |
+| R4 | Same release year as a movie rated above 3.0 |
+| R5 | Released no later than a five-star movie |
+| R6 | Released no earlier than a five-star movie |
+
+## Data
+
+The MovieLens datasets are not included, because their terms restrict redistribution. Get `ml-100k` and `ml-latest-small` (and, optionally, `ml-1m`) from [GroupLens](https://grouplens.org/datasets/movielens/) and put the folders in one directory, here called `DATA_DIR`. The paper uses the October 2016 release of `ml-latest-small` (671 users, 100,004 ratings). The current release has different contents and gives different numbers.
+
+## Running
+
+```
+pip install -r requirements.txt
+python experiment.py DATA_DIR --out results_new
+python verify_rules.py DATA_DIR --dataset ML-100K --edge-cases
+```
+
+`experiment.py` uses 10,000 permutations by default, which takes several minutes per dataset. `--permutations 200` gives a quick check. `verify_rules.py` also needs Java. Ties between movies are broken at random, so repeated runs can differ in the third decimal place.
