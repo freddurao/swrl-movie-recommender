@@ -10,4 +10,5 @@ authors:
     given-names: Frederico Araújo
     affiliation: "Federal University of Bahia (UFBA)"
 repository-code: "https://github.com/freddurao/swrl-movie-recommender"
+license: [MIT, CC-BY-4.0]
 keywords: [recommender systems, ontology, SWRL, semantic web, MovieLens]

@@ -42,3 +42,7 @@ python verify_rules.py DATA_DIR --dataset ML-100K --edge-cases
 ```
 
 `experiment.py` uses 10,000 permutations by default, which takes several minutes per dataset. `--permutations 200` gives a quick check. `verify_rules.py` also needs Java. Ties between movies are broken at random, so repeated runs can differ in the third decimal place.
+
+## License
+
+The code is under the [MIT License](LICENSE). The ontology (`ontology/`) and the results (`results/`) are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The MovieLens data are not part of this repository and keep their own terms.
