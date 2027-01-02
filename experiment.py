@@ -103,7 +103,9 @@ def endorse(u,i,r,f,d,Yi,Gs):
     """which held-out ratings each rule endorses"""
     nu,ny = d['nu'],Yi.max()+1; out = np.zeros((6,len(r)),bool)
     for j in range(5):
-        te = f==j; t5 = ~te&(r==5); t3 = ~te&(r>3)
+        te = f==j
+        if not te.any(): continue  # the temporal split holds out fold 0 only
+        t5 = ~te&(r==5); t3 = ~te&(r>3)
         cy = lambda t: np.bincount(u[t&(Yi[i]>=0)]*ny+Yi[i[t&(Yi[i]>=0)]],minlength=nu*ny).reshape(nu,ny)
         cg = lambda t: np.asarray((sp.csr_matrix((np.ones(t.sum()),(u[t],i[t])),shape=(nu,d['ni']))@Gs).todense())
         c5,c3 = cy(t5),cy(t3); ge = np.cumsum(c5[:,::-1],1)[:,::-1]; le = np.cumsum(c5,1)

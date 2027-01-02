@@ -1,6 +1,7 @@
-"""Robustness checks of the paper: lift in the temporal split, lift per fold, ties, larger ItemKNN neighborhoods, R3 and R4 with a common threshold, R5 and five-star ratings.
+"""Robustness checks of the paper: lift in the temporal split, lift per fold, ties, larger ItemKNN neighborhoods, R3 and R4 with a common threshold, R5 and five-star ratings, reputation from training ratings only.
 
-Usage: python extra_checks.py DATA_DIR [--out results] [--permutations 2000] [--datasets ML-100K ML-Latest]
+Usage: python extra_checks.py DATA_DIR [--out results] [--permutations 10000] [--datasets ML-100K ML-Latest]
+Run experiment.py with the same --out first: the last check reads the five-fold bias from its rule_lift.csv.
 """
 import argparse, os
 import numpy as np, pandas as pd, scipy.sparse as sp
@@ -13,10 +14,18 @@ def user_lift(e, val, cell, n):
     a, b = np.bincount(cell[e], minlength=n), np.bincount(cell[~e], minlength=n); ok = (a>0)&(b>0); z = np.full(n, np.nan)
     z[ok] = np.bincount(cell[e], val[e], n)[ok]/a[ok]-np.bincount(cell[~e], val[~e], n)[ok]/b[ok]; return z
 def shuffled(x, u, g): return x[np.lexsort((g.random(len(u)), u))]
+def training_reputation(x, i, ni, f, k=5):
+    """reputation of the movie of each rating, from the ratings outside the fold of that rating; the user's own rating is in the fold, so it is left out too"""
+    rel = (x>=4).astype(float); out = np.zeros(len(x))
+    for j in np.unique(f):
+        t = f!=j
+        if t.any(): out[~t] = (np.bincount(i[t], rel[t], ni)[i[~t]]+k*rel[t].mean())/(np.bincount(i[t], minlength=ni)[i[~t]]+k)
+    return out
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('data'); ap.add_argument('--out', default='results'); ap.add_argument('--permutations', type=int, default=2000)
+    ap = argparse.ArgumentParser(); ap.add_argument('data'); ap.add_argument('--out', default='results'); ap.add_argument('--permutations', type=int, default=10000)
     ap.add_argument('--datasets', nargs='+', default=['ML-100K', 'ML-Latest']); z = ap.parse_args(); ex.D = os.path.join(z.data, ''); os.makedirs(z.out, exist_ok=True)
-    temporal, perfold, ties, per_user, r5, thr = [], [], [], [], [], []
+    temporal, perfold, ties, per_user, r5, thr, trep = [], [], [], [], [], [], []
+    main_lift = pd.read_csv(next(p for p in (os.path.join(z.out, k) for k in ('rule_lift.csv', 'results_rule_lift.csv')) if os.path.exists(p))).set_index(['dataset', 'rule']); main_lift.index = main_lift.index.set_levels([v.replace('ML-Latest-Small', 'ML-Latest') for v in main_lift.index.levels[0]], level=0)
     for n in z.datasets:
         print(n, flush=True); d = load(n); r = d['r']; nu, ni = d['nu'], d['ni']; f = folds(r); q = r.groupby('u'); last = (q.cumcount()/q.u.transform('size')>=.8).values
         u, i, x = r.u.values, r.i.values, r.r.values.astype(float); ys = np.unique(d['y'][d['y']>0]); Yi = np.where(d['y']>0, np.searchsorted(ys, d['y']), -1); Gs = sp.csr_matrix(d['G'])
@@ -27,6 +36,12 @@ def main():
         for _ in range(z.permutations): v = shuffled(x, u, g); N.append([np.nanmean(k) for k in L(v, rel(v))])
         N = np.array(N); mu = N.mean(0); p = multipletests((1+(abs(N-mu)>=abs(obs-mu)).sum(0))/(len(N)+1), method='holm')[1]
         for a, (m, k) in enumerate(zip(RULES, L(x, rel(x)-rep))): k = k[np.isfinite(k)]-mu[a]; temporal.append((n, m, len(k), obs[a], mu[a], obs[a]-mu[a], p[a], obs[a]-mu[a]-k.mean(), k.mean(), *boot(k)))
+        # reputation from training ratings only, in both protocols
+        tr5, tr1 = training_reputation(x, i, ni, f), training_reputation(x, i, ni, np.where(last, 0, 9))
+        for a, (m, e, k1) in enumerate(zip(RULES, endorse(u, i, x, f, d, Yi, Gs), L(x, rel(x)-tr1))):
+            b5 = main_lift.loc[(n, m), 'bias']; k5 = user_lift(e, rel(x)-tr5, u, nu)
+            for split, k, c in [('5-fold', k5[np.isfinite(k5)]-b5, np.nanmean(user_lift(e, rel(x), u, nu))-b5), ('temporal', k1[np.isfinite(k1)]-mu[a], obs[a]-mu[a])]:
+                trep.append((n, split, m, c, c-k.mean(), k.mean(), *boot(k)))
         # five folds: bias when ratings are pooled per user and when the lift of each fold is averaged
         def both(v):
             out = []
@@ -63,6 +78,7 @@ def main():
     for rows, cols, fn in [(temporal, 'dataset rule users raw_lift bias corrected_lift p_holm reputation_component user_specific_component ci_low ci_high', 'temporal_lift'),
             (perfold, 'dataset rule lift_pooled lift_per_fold bias_pooled bias_per_fold', 'bias_by_aggregation'), (r5, 'dataset five_star_condition share_of_ratings corrected_lift user_specific_component ci_low ci_high', 'r5_condition'),
             (thr, 'dataset rule threshold raw_lift bias corrected_lift p reputation_component user_specific_component ci_low ci_high', 'rule_threshold'),
+            (trep, 'dataset split rule corrected_lift reputation_component user_specific_component ci_low ci_high', 'training_reputation'),
             (ties, 'dataset rule tied_at_top share_of_random_positions ndcg_popularity_ties ndcg_random_ties', 'ties'), (grid, 'dataset k ndcg', 'itemknn_neighbors')]:
         t = pd.DataFrame(rows, columns=cols.split())
         t.to_csv(os.path.join(z.out, 'results_'+fn+'.csv'), index=False); print(fn); print(t.round(4).to_string())
