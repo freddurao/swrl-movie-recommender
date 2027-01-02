@@ -3,7 +3,7 @@ import os
 import owlready2 as ow
 
 IRI = 'https://github.com/freddurao/swrl-movie-recommender/ontology/movie-recommender.owl'
-BASE = 'performsEvaluation(?u,?e), hasEvaluated(?e,?m), hasNotWatched(?u,?c), '
+BASE = 'performsEvaluation(?u,?e), hasEvaluated(?e,?m), hasNotRated(?u,?c), '
 RULES = {
  'R1': (BASE+'hasRating(?e,5.0), hasYear(?m,?y), hasYear(?c,?y)', 'Same release year as a five-star movie'),
  'R2': (BASE+'hasRating(?e,5.0), hasGenres(?m,?g), hasGenres(?c,?g)', 'Shares a genre with a five-star movie'),
@@ -17,13 +17,13 @@ def build(world=None, iri=IRI, rules=RULES, separate=False):
     onto = (world or ow.World()).get_ontology(iri+'#')
     with onto:
         class User(ow.Thing): comment = ['A user of the system.']
-        class Movie(ow.Thing): comment = ['A movie of the catalogue.']
+        class Movie(ow.Thing): comment = ['A movie of the catalog.']
         class Genre(ow.Thing): comment = ['A genre that a movie can have.']
         class Evaluation(ow.Thing): comment = ['A rating that one user gave to one movie.']
         class performsEvaluation(User >> Evaluation): comment = ['Links a user to an evaluation.']
         class hasEvaluated(Evaluation >> Movie): comment = ['Links an evaluation to the movie it rates.']
         class hasGenres(Movie >> Genre): comment = ['Links a movie to its genres.']
-        class hasNotWatched(User >> Movie): comment = ['Asserted for every movie that the user has not rated in the available data.']
+        class hasNotRated(User >> Movie): comment = ['Asserted for every movie without a known rating by the user. It does not state that the user has not watched the movie.']
         class wasRecommended(User >> Movie): comment = ['Never asserted; inferred by the rules.']
         class hasRating(ow.DataProperty): domain = [Evaluation]; range = [float]; comment = ['Score from 0.0 to 5.0.']
         class hasYear(ow.DataProperty): domain = [Movie]; range = [int]; comment = ['Release year.']

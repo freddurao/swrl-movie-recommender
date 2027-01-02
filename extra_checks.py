@@ -1,4 +1,4 @@
-"""Robustness checks of the paper: lift in the temporal split, lift per fold, ties, larger ItemKNN neighborhoods, R5 and five-star ratings.
+"""Robustness checks of the paper: lift in the temporal split, lift per fold, ties, larger ItemKNN neighborhoods, R3 and R4 with a common threshold, R5 and five-star ratings.
 
 Usage: python extra_checks.py DATA_DIR [--out results] [--permutations 2000] [--datasets ML-100K ML-Latest]
 """
@@ -16,7 +16,7 @@ def shuffled(x, u, g): return x[np.lexsort((g.random(len(u)), u))]
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('data'); ap.add_argument('--out', default='results'); ap.add_argument('--permutations', type=int, default=2000)
     ap.add_argument('--datasets', nargs='+', default=['ML-100K', 'ML-Latest']); z = ap.parse_args(); ex.D = os.path.join(z.data, ''); os.makedirs(z.out, exist_ok=True)
-    temporal, perfold, ties, grid, r5 = [], [], [], [], []
+    temporal, perfold, ties, per_user, r5, thr = [], [], [], [], [], []
     for n in z.datasets:
         print(n, flush=True); d = load(n); r = d['r']; nu, ni = d['nu'], d['ni']; f = folds(r); q = r.groupby('u'); last = (q.cumcount()/q.u.transform('size')>=.8).values
         u, i, x = r.u.values, r.i.values, r.r.values.astype(float); ys = np.unique(d['y'][d['y']>0]); Yi = np.where(d['y']>0, np.searchsorted(ys, d['y']), -1); Gs = sp.csr_matrix(d['G'])
@@ -42,17 +42,28 @@ def main():
                 return endorse(u, i, np.where(five(v), 5., 1.), f, d, Yi, Gs)[4]
             g = np.random.default_rng(6); b = np.mean([np.nanmean(user_lift(e5(v), rel(v), u, nu)) for v in (shuffled(x, u, g) for _ in range(min(z.permutations, 500)))])
             k = user_lift(e5(x), rel(x)-rep, u, nu); k = k[np.isfinite(k)]-b; r5.append((n, name, five(x).mean(), np.nanmean(user_lift(e5(x), rel(x), u, nu))-b, k.mean(), *boot(k)))
+        # R3 and R4 with profile ratings of at least 4.0 instead of above 3.0 (the same condition in both datasets)
+        e34 = lambda v: endorse(u, i, np.where(v>=4, v, 1.), f, d, Yi, Gs)[2:4]; g = np.random.default_rng(12)
+        N = np.array([[np.nanmean(user_lift(e, rel(v), u, nu)) for e in e34(v)] for v in (shuffled(x, u, g) for _ in range(z.permutations))]); mu = N.mean(0)
+        for a, (m, e) in enumerate(zip(['R3', 'R4'], e34(x))):
+            o = np.nanmean(user_lift(e, rel(x), u, nu)); k = user_lift(e, rel(x)-rep, u, nu); k = k[np.isfinite(k)]-mu[a]
+            thr.append((n, m, '>=4.0', o, mu[a], o-mu[a], (1+(abs(N[:, a]-mu[a])>=abs(o-mu[a])).sum())/(len(N)+1), o-mu[a]-k.mean(), k.mean(), *boot(k)))
         for j in range(5):
             tr, te = r[f!=j], r[f==j]; g = np.random.default_rng(3); pop = np.bincount(tr.i[tr.r>=4], minlength=ni).astype(float); pop /= pop.max()+1
             for m, S in rule_support(tr, d).items():
-                S = np.asarray(S, float).copy(); nd = lambda s: metrics(s, tr, te, d, g, True).nDCG.mean(); a, b = nd(S), nd(np.where(S>0, S+.9*pop, 0))
+                S = np.asarray(S, float).copy(); nd = lambda s: metrics(s, tr, te, d, g, True)[['u', 'nDCG']]; a, b = nd(S), nd(np.where(S>0, S+.9*pop, 0))
+                per_user += [a.assign(what='ties', dataset=n, rule=m, k='ndcg_random_ties'), b.assign(what='ties', dataset=n, rule=m, k='ndcg_popularity_ties')]
                 S[tr.u.values, tr.i.values] = -1; S = S[S.max(1)>0]; cut = np.partition(S, -10, 1)[:, -10][:, None]; above = (S>cut).sum(1); eq = (S==cut).sum(1)
-                ties.append((n, m, np.median((S==S.max(1)[:, None]).sum(1)), np.where(eq>10-above, 10-above, 0).mean()/10, a, b))
-            grid += [(n, k, metrics(knn(tr, d, k), tr, te, d, g).nDCG.mean()) for k in (50, 100, 200, 400, 800)]
-    for rows, cols, fn in [(temporal, 'dataset rule users raw_lift bias corrected_lift p_holm reputation_part personal_part ci_low ci_high', 'temporal_lift'),
-            (perfold, 'dataset rule lift_pooled lift_per_fold bias_pooled bias_per_fold', 'bias_by_aggregation'), (r5, 'dataset five_star_condition share_of_ratings corrected_lift personal_part ci_low ci_high', 'r5_condition'),
-            (ties, 'dataset rule tied_at_top share_of_random_positions ndcg_random_ties ndcg_popularity_ties', 'ties'), (grid, 'dataset k ndcg', 'itemknn_neighbors')]:
+                ties.append((n, m, np.median((S==S.max(1)[:, None]).sum(1)), np.where(eq>10-above, 10-above, 0).mean()/10))
+            per_user += [metrics(knn(tr, d, k), tr, te, d, g)[['u', 'nDCG']].assign(what='grid', dataset=n, rule='', k=k) for k in (50, 100, 200, 400, 800)]
+    # nDCG is averaged over folds for each user and then over users, as in the main experiment
+    Q = pd.concat(per_user); Q = Q.groupby(['what', 'dataset', 'rule', 'k', 'u']).nDCG.mean().groupby(['what', 'dataset', 'rule', 'k']).mean()
+    ties = pd.DataFrame(ties, columns=['dataset', 'rule', 'tied_at_top', 'share_of_random_positions']).groupby(['dataset', 'rule']).mean().join(Q['ties'].unstack()).reset_index().values.tolist()
+    grid = Q['grid'].reset_index()[['dataset', 'k', 'nDCG']].values.tolist()
+    for rows, cols, fn in [(temporal, 'dataset rule users raw_lift bias corrected_lift p_holm reputation_component user_specific_component ci_low ci_high', 'temporal_lift'),
+            (perfold, 'dataset rule lift_pooled lift_per_fold bias_pooled bias_per_fold', 'bias_by_aggregation'), (r5, 'dataset five_star_condition share_of_ratings corrected_lift user_specific_component ci_low ci_high', 'r5_condition'),
+            (thr, 'dataset rule threshold raw_lift bias corrected_lift p reputation_component user_specific_component ci_low ci_high', 'rule_threshold'),
+            (ties, 'dataset rule tied_at_top share_of_random_positions ndcg_popularity_ties ndcg_random_ties', 'ties'), (grid, 'dataset k ndcg', 'itemknn_neighbors')]:
         t = pd.DataFrame(rows, columns=cols.split())
-        if fn in ('ties', 'itemknn_neighbors'): t = t.groupby(list(t.columns[:2])).mean().reset_index()
         t.to_csv(os.path.join(z.out, 'results_'+fn+'.csv'), index=False); print(fn); print(t.round(4).to_string())
 if __name__ == '__main__': main()

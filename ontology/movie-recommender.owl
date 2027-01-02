@@ -27,10 +27,10 @@
   <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Links a movie to its genres.</rdfs:comment>
 </owl:ObjectProperty>
 
-<owl:ObjectProperty rdf:about="#hasNotWatched">
+<owl:ObjectProperty rdf:about="#hasNotRated">
   <rdfs:domain rdf:resource="#User"/>
   <rdfs:range rdf:resource="#Movie"/>
-  <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Asserted for every movie that the user has not rated in the available data.</rdfs:comment>
+  <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Asserted for every movie without a known rating by the user. It does not state that the user has not watched the movie.</rdfs:comment>
 </owl:ObjectProperty>
 
 <owl:ObjectProperty rdf:about="#wasRecommended">
@@ -58,7 +58,7 @@
 
 <owl:Class rdf:about="#Movie">
   <rdfs:subClassOf rdf:resource="http://www.w3.org/2002/07/owl#Thing"/>
-  <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string">A movie of the catalogue.</rdfs:comment>
+  <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string">A movie of the catalog.</rdfs:comment>
 </owl:Class>
 
 <owl:Class rdf:about="#Genre">
@@ -110,7 +110,7 @@
             <rdf:Description>
               <rdf:first>
                 <swrl:IndividualPropertyAtom>
-                  <swrl:propertyPredicate rdf:resource="#hasNotWatched"/>
+                  <swrl:propertyPredicate rdf:resource="#hasNotRated"/>
                   <swrl:argument1 rdf:resource="urn:swrl#u"/>
                   <swrl:argument2 rdf:resource="urn:swrl#c"/>
                 </swrl:IndividualPropertyAtom>
@@ -214,7 +214,7 @@
             <rdf:Description>
               <rdf:first>
                 <swrl:IndividualPropertyAtom>
-                  <swrl:propertyPredicate rdf:resource="#hasNotWatched"/>
+                  <swrl:propertyPredicate rdf:resource="#hasNotRated"/>
                   <swrl:argument1 rdf:resource="urn:swrl#u"/>
                   <swrl:argument2 rdf:resource="urn:swrl#c"/>
                 </swrl:IndividualPropertyAtom>
@@ -318,7 +318,7 @@
             <rdf:Description>
               <rdf:first>
                 <swrl:IndividualPropertyAtom>
-                  <swrl:propertyPredicate rdf:resource="#hasNotWatched"/>
+                  <swrl:propertyPredicate rdf:resource="#hasNotRated"/>
                   <swrl:argument1 rdf:resource="urn:swrl#u"/>
                   <swrl:argument2 rdf:resource="urn:swrl#c"/>
                 </swrl:IndividualPropertyAtom>
@@ -422,7 +422,7 @@
             <rdf:Description>
               <rdf:first>
                 <swrl:IndividualPropertyAtom>
-                  <swrl:propertyPredicate rdf:resource="#hasNotWatched"/>
+                  <swrl:propertyPredicate rdf:resource="#hasNotRated"/>
                   <swrl:argument1 rdf:resource="urn:swrl#u"/>
                   <swrl:argument2 rdf:resource="urn:swrl#c"/>
                 </swrl:IndividualPropertyAtom>
@@ -526,7 +526,7 @@
             <rdf:Description>
               <rdf:first>
                 <swrl:IndividualPropertyAtom>
-                  <swrl:propertyPredicate rdf:resource="#hasNotWatched"/>
+                  <swrl:propertyPredicate rdf:resource="#hasNotRated"/>
                   <swrl:argument1 rdf:resource="urn:swrl#u"/>
                   <swrl:argument2 rdf:resource="urn:swrl#c"/>
                 </swrl:IndividualPropertyAtom>
@@ -610,7 +610,7 @@
             <rdf:Description>
               <rdf:first>
                 <swrl:IndividualPropertyAtom>
-                  <swrl:propertyPredicate rdf:resource="#hasNotWatched"/>
+                  <swrl:propertyPredicate rdf:resource="#hasNotRated"/>
                   <swrl:argument1 rdf:resource="urn:swrl#u"/>
                   <swrl:argument2 rdf:resource="urn:swrl#c"/>
                 </swrl:IndividualPropertyAtom>

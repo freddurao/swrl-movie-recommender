@@ -25,7 +25,7 @@ with onto:
         if d['y'][i]>0: M[i].hasYear = [int(d['y'][i])]
     for n,(u,i,x) in enumerate(zip(q.u,q.i,q.r)):
         e = onto.Evaluation('e%d'%n); e.hasEvaluated = [M[i]]; e.hasRating = [float(x)]; U[u].performsEvaluation.append(e)
-    for u in users: U[u].hasNotWatched = [M[i] for i in movies if i not in seen.get(u,())]
+    for u in users: U[u].hasNotRated = [M[i] for i in movies if i not in seen.get(u,())]
 t = time.time(); ow.sync_reasoner_pellet(world,infer_property_values=True,debug=0); t = time.time()-t
 S = ex.rule_support(q,d); bad = 0
 for m in RULES:

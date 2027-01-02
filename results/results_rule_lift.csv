@@ -1,4 +1,4 @@
-dataset,rule,raw_lift,bias,corrected_lift,p_holm,reputation_part,personal_part,personal_ci_low,personal_ci_high
+dataset,rule,raw_lift,bias,corrected_lift,p_holm,reputation_component,user_specific_component,user_specific_ci_low,user_specific_ci_high
 ML-100K,R1,-0.094066,-0.0143111,-0.0797549,0.00059994,-0.0916724,0.0119175,-0.000935157,0.0245033
 ML-100K,R2,0.0182128,-0.0267119,0.0449247,0.00059994,-0.00257584,0.0475006,0.0260382,0.0698495
 ML-100K,R3,-0.0232392,-0.0333442,0.010105,0.614939,-0.0371204,0.0472254,0.0107072,0.0838662

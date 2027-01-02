@@ -13,13 +13,13 @@ The recommender describes users, movies, genres and ratings in an OWL ontology a
 | `ontology/movie-recommender.owl` | Ontology (4 classes, 5 object properties, 2 data properties) and the six SWRL rules, in RDF/XML. It holds no data and opens in Protégé. |
 | `build_ontology.py` | Writes the ontology file. |
 | `experiment.py` | Runs the evaluation: top-10 quality, statistical tests, selectivity and bias-corrected lift of the rules. |
-| `extra_checks.py` | Runs the robustness checks: lift in the temporal split, bias by aggregation, ties, larger ItemKNN neighborhoods and the R5 condition. |
+| `extra_checks.py` | Runs the robustness checks: lift in the temporal split, bias by aggregation, ties, larger ItemKNN neighborhoods, a common threshold for R3 and R4, and the R5 condition. |
 | `verify_rules.py` | Checks that the matrix form of the rules in `experiment.py` infers the same facts as the Pellet reasoner. |
 | `results/` | The numbers reported in the paper, as CSV. |
 
 ## Rules
 
-Each rule recommends a movie that the user has not watched if it meets the condition.
+Each rule recommends a movie that the user has not rated (`hasNotRated`) if it meets the condition. The property says that no rating is known, not that the user has not watched the movie.
 
 | Rule | Condition |
 |---|---|

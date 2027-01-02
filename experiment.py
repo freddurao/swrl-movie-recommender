@@ -33,7 +33,7 @@ def load(name):
     r=r.assign(u=r.u.map(us),i=r.i.map(im)).sort_values(['u','t','i']).reset_index(drop=True)
     return dict(name=name,r=r,G=G,y=y,genres=gn,title=m.title.values,nu=len(us),ni=len(m))
 def rule_support(tr,d):
-    """number of antecedent bindings of each SWRL rule per (user,movie); >0 <=> wasRecommended (before the hasNotWatched filter)"""
+    """number of antecedent bindings of each SWRL rule per (user,movie); >0 <=> wasRecommended (before the hasNotRated filter)"""
     nu,ni,y,G=d['nu'],d['ni'],d['y'],d['G']
     M=lambda q: sp.csr_matrix((np.ones(len(q)),(q.u,q.i)),shape=(nu,ni))
     P5,P3=M(tr[tr.r==5]),M(tr[tr.r>3])
@@ -141,7 +141,7 @@ def main():
             xp = x[np.lexsort((g.random(len(u)),u))]; N.append(lift(endorse(u,i,xp,f,d,Yi,Gs),xp>=4,u,d['nu']))
         N = np.array(N); mu = N.mean(0); p = (1+(abs(N-mu)>=abs(obs-mu)).sum(0))/(len(N)+1); h = multipletests(p,method='holm')[1]
         lifts += [(n,m,np.mean([c[1][m] for c in cv]),obs[a],mu[a],obs[a]-mu[a],h[a],rep[a],obs[a]-mu[a]-rep[a]) for a,m in enumerate(RULES)]
-    for rows,cols,fn in [(top,'dataset split metric method mean ci_low ci_high users','topn'),(pairs,'dataset split a b difference p_holm rank_biserial','pairwise_tests'),(lifts,'dataset rule selectivity raw_lift bias corrected_lift p_holm reputation_part personal_part','rule_lift')]:
+    for rows,cols,fn in [(top,'dataset split metric method mean ci_low ci_high users','topn'),(pairs,'dataset split a b difference p_holm rank_biserial','pairwise_tests'),(lifts,'dataset rule selectivity raw_lift bias corrected_lift p_holm reputation_component user_specific_component','rule_lift')]:
         t = pd.DataFrame(rows,columns=cols.split()); t.to_csv(os.path.join(z.out,fn+'.csv'),index=False)
         print(t[(t.metric=='nDCG')].to_string() if fn=='topn' else t.to_string() if fn=='rule_lift' else '')
 if __name__ == '__main__': main()
