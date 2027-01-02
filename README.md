@@ -32,7 +32,7 @@ Each rule recommends a movie that the user has not rated (`hasNotRated`) if it m
 
 ## Data
 
-The MovieLens datasets are not included, because their terms restrict redistribution. Get `ml-100k` and `ml-latest-small` (and, optionally, `ml-1m`) from [GroupLens](https://grouplens.org/datasets/movielens/) and put the folders in one directory, here called `DATA_DIR`. The paper uses the October 2016 release of `ml-latest-small` (671 users, 100,004 ratings). The current release has different contents and gives different numbers.
+The MovieLens datasets are not included; they have their own terms of use. `ml-100k` (and, optionally, `ml-1m`) is available from [GroupLens](https://grouplens.org/datasets/movielens/). For `ml-latest-small` the paper uses the release generated on October 17, 2016 (671 users, 9,125 movies, 100,004 ratings), in the copy distributed with the [LensKit toolkit](https://github.com/lenskit/lkpy). The current GroupLens release has different contents and gives different numbers. Put the folders in one directory, here called `DATA_DIR`.
 
 ## Running
 
